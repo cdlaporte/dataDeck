@@ -699,3 +699,83 @@ test('trend line with r on a scatter plot', async ({ page }) => {
   await expect(trend).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('bubble size slider: uniform scaling, size field ratios, all slides, hidden r', async ({ page }) => {
+  const errors: string[] = [];
+  await open(page, errors);
+  await page.getByText('Palmer penguins').click();
+  await page.locator('.field-name', { hasText: 'species' }).click();
+  await settle(page, 30);
+  const radii = () =>
+    page.evaluate(() => {
+      const e = (window as unknown as Hooks).__datadeck.engine() as unknown as {
+        targetR: Float32Array;
+        visible: Uint8Array;
+      };
+      return Array.from(e.targetR).filter((_, i) => e.visible[i]);
+    });
+  const ratios = (a: number[], b: number[]) => a.map((r, i) => b[i] / r);
+  const slider = page.getByRole('slider', { name: 'Bubble size' });
+
+  // Uniform sizes: 400% area = 2× radius for every bubble.
+  const before = await radii();
+  await slider.focus();
+  await page.keyboard.press('End');
+  await expect.poll(async () => (await state(page)).view.bubbleSize).toBe(4);
+  for (const k of ratios(before, await radii())) expect(k).toBeCloseTo(2, 3);
+
+  // Sized by a field: relative sizes are kept while all areas scale together.
+  await page.evaluate(() => {
+    const s = (window as unknown as Hooks).__datadeck.store;
+    s.setState({
+      view: { ...s.getState().view, encoding: { ...s.getState().view.encoding, size: 'body_mass_g' } },
+    });
+  });
+  const sized = await radii();
+  expect(Math.max(...sized) / Math.min(...sized)).toBeGreaterThan(1.5);
+  await slider.focus();
+  await page.keyboard.press('Home'); // 25%: radius × √(0.25 / 4) = 0.25
+  await expect.poll(async () => (await state(page)).view.bubbleSize).toBe(0.25);
+  for (const k of ratios(sized, await radii())) expect(k).toBeCloseTo(0.25, 3);
+  await expect(page.locator('.bubble-size-value')).toHaveText('25%');
+
+  // Apply to all slides: every slide changes, in one undoable step.
+  await page.keyboard.press('s');
+  await page.keyboard.press('1');
+  await page.keyboard.press('s');
+  await expect(page.locator('.slide-thumb')).toHaveCount(2);
+  await page.getByRole('switch', { name: /Apply to all slides/ }).check();
+  // Edits within 600 ms merge into one undo step; keep the resize separate from the snapshots.
+  await page.waitForTimeout(800);
+  await slider.focus();
+  await page.keyboard.press('End');
+  await expect
+    .poll(async () =>
+      (await state(page)).slides.map((s: { view: { bubbleSize?: number } }) => s.view.bubbleSize),
+    )
+    .toEqual([4, 4]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect
+    .poll(async () =>
+      (await state(page)).slides.map((s: { view: { bubbleSize?: number } }) => s.view.bubbleSize),
+    )
+    .toEqual([0.25, 0.25]);
+
+  // A trend line can hide r (for "guess r" slides).
+  await page.evaluate(() => {
+    const s = (window as unknown as Hooks).__datadeck.store;
+    s.setState({
+      view: {
+        ...s.getState().view,
+        layout: { mode: '2d', x: 'bill_length_mm', y: 'flipper_length_mm' },
+        trend: true,
+      },
+    });
+  });
+  await expect(page.locator('.guide-set:not(.leaving) .trend-label')).toHaveCount(1);
+  await page.getByRole('switch', { name: 'Show r' }).uncheck();
+  await expect(page.locator('.guide-set:not(.leaving) .trend-label')).toHaveCount(0);
+  await expect(page.locator('.guide-set:not(.leaving) .trend-line')).toHaveCount(1);
+  expect((await state(page)).view.trendR).toBe(false);
+  expect(errors).toEqual([]);
+});

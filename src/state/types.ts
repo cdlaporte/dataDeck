@@ -143,7 +143,13 @@ export interface ViewState {
   reference?: ReferenceKind;
   /** Least-squares trend line labelled with Pearson's r (scatter plots on linear axes). */
   trend?: boolean;
+  /** Show r next to the trend line (default true; false for "guess r" slides). */
+  trendR?: boolean;
+  /** Bubble area multiplier (1 = default; 0.25–4). Keeps relative sizes. */
+  bubbleSize?: number;
 }
+
+export const BUBBLE_SIZE_RANGE: [number, number] = [0.25, 4];
 
 export type ReferenceKind = 'mean' | 'median';
 

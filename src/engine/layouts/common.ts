@@ -115,6 +115,8 @@ export interface LayoutInput {
   reference?: ReferenceKind;
   /** Draw a least-squares trend line with Pearson's r (scatter plots). */
   trend?: boolean;
+  /** Label the trend line with r (default true). */
+  trendR?: boolean;
 }
 
 export const MAX_GROUPS = 24;

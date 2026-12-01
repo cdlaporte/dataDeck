@@ -229,6 +229,7 @@ export class Overlay {
       .attr('stroke', t.accent)
       .attr('stroke-width', 2.25)
       .attr('stroke-linecap', 'round');
+    if (!trend.label) return;
     layer
       .append('text')
       .attr('class', 'trend-label')

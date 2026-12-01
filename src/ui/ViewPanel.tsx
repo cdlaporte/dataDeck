@@ -11,7 +11,9 @@ import {
   setOverlap,
   setLayoutMode,
   setReference,
+  setBubbleSize,
   setTrend,
+  setTrendR,
   useStore,
 } from '../state/store';
 import type { DataTable, LayoutMode, LayoutSpec, ReferenceKind, TsneParams } from '../state/types';
@@ -129,6 +131,17 @@ export function ViewPanel() {
                 <span>Trend line (r)</span>
               </label>
             )}
+            {trendAvailable(layout, table) && view.trend && (
+              <label className="switch-row sub" title="Hide r to have the class estimate it">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={view.trendR !== false}
+                  onChange={(e) => setTrendR(e.target.checked)}
+                />
+                <span>Show r</span>
+              </label>
+            )}
             {referenceAvailable(layout, table) && (
               <ReferenceControl layout={layout} table={table} value={view.reference} />
             )}
@@ -161,6 +174,7 @@ export function ViewPanel() {
               onChange={(v) => setEncoding({ size: v })}
             />
           </div>
+          <BubbleSizeControl size={view.bubbleSize ?? 1} />
         </section>
 
         <AnnotationsSection />
@@ -209,6 +223,48 @@ function ReferenceControl({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Slider position (−1…1) ↔ area multiplier (¼×…4×), logarithmic so 100% sits in the middle. */
+const sizeFromSlider = (t: number) => 4 ** t;
+const sliderFromSize = (s: number) => Math.log(s) / Math.log(4);
+
+function BubbleSizeControl({ size }: { size: number }) {
+  const allSlides = useStore((s) => s.sizeAllSlides);
+  const slideCount = useStore((s) => s.slides.length);
+  const apply = (s: number) => setBubbleSize(s, { allSlides });
+  return (
+    <div className="field-row bubble-size">
+      <label className="label bubble-size-head">
+        Bubble size
+        <button
+          type="button"
+          className="link bubble-size-value"
+          title="Double-click to reset to 100%"
+          onDoubleClick={() => apply(1)}
+        >
+          {Math.round(size * 100)}%
+        </button>
+      </label>
+      <Slider
+        value={[sliderFromSize(size)]}
+        min={-1}
+        max={1}
+        step={0.01}
+        ariaLabel="Bubble size"
+        onChange={([t]) => apply(Math.abs(t) < 0.03 ? 1 : sizeFromSlider(t))}
+      />
+      <label className="switch-row compact" title="Move the slider to resize the bubbles on every slide">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={allSlides}
+          onChange={(e) => useStore.setState({ sizeAllSlides: e.target.checked })}
+        />
+        <span>Apply to all slides{slideCount ? ` (${slideCount})` : ''}</span>
+      </label>
     </div>
   );
 }

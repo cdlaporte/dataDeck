@@ -298,7 +298,8 @@ export class Engine {
     // Title / caption / annotation / camera edits don't touch the layout.
     if (!prev || !sameLayoutInputs(prev, view)) this.recompute(true);
     // Reference lines are guides only: refresh them without moving the bubbles.
-    else if (prev.reference !== view.reference || prev.trend !== view.trend) this.recompute(false);
+    else if (prev.reference !== view.reference || prev.trend !== view.trend || prev.trendR !== view.trendR)
+      this.recompute(false);
     else if (highlightSignature(prev.annotations) !== highlightSignature(view.annotations))
       this.applyColors();
     const current = this.cameraState();
@@ -480,13 +481,24 @@ export class Engine {
     const coords = view.layout.mode === 'tsne' ? this.resolveTsne(view.layout, filterMask) : this.leaveTsne();
     const layout = computeLayout(
       view.layout,
-      { table, visible: filterMask, viewport, radii, legend, reference: view.reference, trend: view.trend },
+      {
+        table,
+        visible: filterMask,
+        viewport,
+        radii,
+        legend,
+        reference: view.reference,
+        trend: view.trend,
+        trendR: view.trendR !== false,
+      },
       coords,
     );
     this.layout = layout;
 
     let visibleCount = 0;
     this.maxR = 1;
+    // Bubble size slider: scales every area (radius by √s) after the layout's own fitting.
+    const sizeScale = Math.sqrt(view.bubbleSize ?? 1);
     const collideR = new Float32Array(n);
     // "Let bubbles overlap": no collisions, and a firm pull so bubbles sit exactly on their values.
     const overlap = !!view.overlap && overlapAllowed(view.layout, table);
@@ -501,7 +513,7 @@ export class Engine {
       const vis = filterMask[i] && layout.valid[i] ? 1 : 0;
       this.visible[i] = vis;
       visibleCount += vis;
-      const r = vis ? radii[i] * layout.radiusScale : 0;
+      const r = vis ? radii[i] * layout.radiusScale * sizeScale : 0;
       this.targetR[i] = r;
       collideR[i] = vis ? r + pad : 0;
       if (r > this.maxR) this.maxR = r;
@@ -530,7 +542,7 @@ export class Engine {
       totalCount: n,
       colorLegend: colors.legend,
       sizeLegend,
-      baseRadiusPx: base * layout.radiusScale,
+      baseRadiusPx: base * layout.radiusScale * sizeScale,
     };
     this.callbacks.onLayoutInfo?.(this.layoutInfo);
   }
@@ -1155,7 +1167,11 @@ export class Engine {
 /** Views that differ only in annotations / camera / text don't need a reheat. */
 function sameLayoutInputs(a: ViewState, b: ViewState): boolean {
   return (
-    a.layout === b.layout && a.encoding === b.encoding && a.filters === b.filters && a.overlap === b.overlap
+    a.layout === b.layout &&
+    a.encoding === b.encoding &&
+    a.filters === b.filters &&
+    a.overlap === b.overlap &&
+    a.bubbleSize === b.bubbleSize
   );
 }
 

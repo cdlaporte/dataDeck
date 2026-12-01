@@ -22,6 +22,7 @@ import {
   type ReferenceKind,
   type Slide,
   type ViewState,
+  BUBBLE_SIZE_RANGE,
 } from './types';
 
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -54,6 +55,8 @@ export interface AppState {
   canRedo: boolean;
   /** Slide strip shows numbered chips instead of previews. */
   stripCompact: boolean;
+  /** The bubble size slider changes every slide, not just the current view. */
+  sizeAllSlides: boolean;
   /** Previews are being redrawn (e.g. after a theme change). */
   refreshingThumbnails: boolean;
   /** Export progress, e.g. "Rendering slide 2 / 5" (null when idle). */
@@ -92,6 +95,7 @@ const initial: AppState = {
   exporting: null,
   renderFrame: null,
   stripCompact: false,
+  sizeAllSlides: false,
   refreshingThumbnails: false,
   layoutInfo: null,
   tsneStatus: { state: 'idle', iteration: 0, total: 0 },
@@ -165,6 +169,12 @@ export function sanitizeView(view: ViewState, table: DataTable): ViewState {
   if (!ok(v.encoding.color)) v.encoding.color = null;
   if (v.reference && !referenceAvailable(v.layout, table)) delete v.reference;
   if (v.trend && !trendAvailable(v.layout, table)) delete v.trend;
+  if (!v.trend) delete v.trendR;
+  if (v.bubbleSize !== undefined) {
+    const s = Number(v.bubbleSize);
+    if (!Number.isFinite(s) || s === 1) delete v.bubbleSize;
+    else v.bubbleSize = Math.min(BUBBLE_SIZE_RANGE[1], Math.max(BUBBLE_SIZE_RANGE[0], s));
+  }
   if (v.encoding.size && table.fieldByName[v.encoding.size]?.type !== 'quantitative') v.encoding.size = null;
   v.filters = v.filters.filter((f) => {
     if (f.kind === 'rows') return f.rows.every((r) => r < table.rowCount);
@@ -311,8 +321,51 @@ export function setTrend(on: boolean) {
   updateView((v) => {
     const next = { ...v };
     if (on) next.trend = true;
-    else delete next.trend;
+    else {
+      delete next.trend;
+      delete next.trendR;
+    }
     return next;
+  });
+}
+
+/** Show or hide r next to the trend line. */
+export function setTrendR(show: boolean) {
+  updateView((v) => {
+    const next = { ...v };
+    if (show) delete next.trendR;
+    else next.trendR = false;
+    return next;
+  });
+}
+
+function withBubbleSize(view: ViewState, size: number): ViewState {
+  const next = { ...view };
+  if (Math.abs(size - 1) < 1e-6) delete next.bubbleSize;
+  else next.bubbleSize = size;
+  return next;
+}
+
+/**
+ * Scales every bubble's area by `size` (1 = default), keeping relative sizes.
+ * With `allSlides`, every slide gets the same size and its preview is redrawn.
+ */
+export function setBubbleSize(size: number, opts: { allSlides?: boolean } = {}) {
+  const s = Math.min(BUBBLE_SIZE_RANGE[1], Math.max(BUBBLE_SIZE_RANGE[0], size));
+  const { view, slides } = get();
+  if (!opts.allSlides) {
+    set({ view: withBubbleSize(view, s) });
+    return;
+  }
+  set({
+    view: withBubbleSize(view, s),
+    slides: slides.map((sl) => {
+      // Clearing the style key marks the preview stale, so thumbnails.ts redraws it.
+      const { thumbnailStyle: _style, thumbnailTheme: _theme, ...rest } = sl;
+      void _style;
+      void _theme;
+      return { ...rest, view: withBubbleSize(sl.view, s) };
+    }),
   });
 }
 

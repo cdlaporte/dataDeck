@@ -269,7 +269,7 @@ function layout2D(
   res.xAxis = X.guide;
   res.yAxis = Y.guide;
   if (input.reference) res.refs = references2D(input.reference, mask, rect, [X, Y], [xm, ym]);
-  if (input.trend && xCont && yCont && !logX && !logY) res.trend = trendLine(mask, rect, X, Y);
+  if (input.trend && xCont && yCont && !logX && !logY) res.trend = trendLine(mask, rect, X, Y, input.trendR !== false);
 
   if (xCont && yCont) {
     // Scatter: keep positions accurate, allow overlap.
@@ -375,6 +375,7 @@ function trendLine(
   rect: { left: number; right: number; top: number },
   X: AxisPlacement & { domain: [number, number] | null },
   Y: AxisPlacement & { domain: [number, number] | null },
+  showR = true,
 ): TrendGuide | undefined {
   if (!X.at || !Y.at || !X.values || !Y.values || !Y.domain) return undefined;
   const fit = linearFit(X.values, Y.values, maskedRows(mask));
@@ -399,7 +400,7 @@ function trendLine(
     y1: Y.at(yAt(x1)),
     x2: X.at(x2),
     y2: Y.at(yAt(x2)),
-    label: formatR(fit.r),
+    label: showR ? formatR(fit.r) : '',
     lx: rising ? rect.left + 12 : rect.right - 12,
     ly: rect.top + 20,
     anchor: rising ? 'start' : 'end',

@@ -48,7 +48,9 @@ function cameraOnly(a: AppState['view'], b: AppState['view']) {
     a.caption === b.caption &&
     a.overlap === b.overlap &&
     a.reference === b.reference &&
-    a.trend === b.trend
+    a.trend === b.trend &&
+    a.trendR === b.trendR &&
+    a.bubbleSize === b.bubbleSize
   );
 }
 

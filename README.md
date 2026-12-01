@@ -36,7 +36,13 @@ Pick one of the bundled samples, or drop in your own CSV/TSV:
 
 ### Example decks
 
-Two ready-made presentations for an intro statistics class live in `examples/`. Load one with **Open**.
+Three ready-made presentations for an intro statistics class live in `examples/`. Load one with **Open**.
+
+**Correlation quiz** (`examples/correlation-quiz.datadeck.json`, 24 slides):
+
+- 12 rapid-fire questions. Each question slide shows a scatter plot with its line of best fit but hides r; the answer slide reveals r and reads it as strong (|r| ≥ 0.7), moderate (≥ 0.3) or weak, positive or negative, linear.
+- Samples of 200, 100 and 50 points; two tricky cases (a curved pattern with r ≈ 0, and r propped up by one outlier).
+- Regenerate it with `node scripts/genCorrelationQuiz.mjs`.
 
 **Describing scatter plots** (`examples/scatter-plots.datadeck.json`, 25 slides):
 
@@ -80,7 +86,8 @@ Two ready-made presentations for an intro statistics class live in `examples/`. 
      - scatter: one line for each axis
      - strip plot (a categorical axis): one line **per category**, each labelled with its own value
      - lines respect filters and log axes, and are saved with the slide
-   - **Trend line (r)** on a scatter plot draws the least-squares line through the visible rows and labels it with the correlation r. It follows filters, so excluding a point shows its effect on the line.
+   - **Trend line (r)** on a scatter plot draws the least-squares line through the visible rows and labels it with the correlation r. It follows filters, so excluding a point shows its effect on the line. Turn off **Show r** to keep the line but hide the number (for "guess r" slides).
+   - **Bubble size** scales every bubble's area from 25% to 400% (100% in the middle; double-click the value to reset). With a size field mapped, relative sizes are kept. It is saved per slide; tick **Apply to all slides** and the slider resizes the bubbles on every slide at once (previews redraw).
    - **Drag a field** from the Data panel onto the stage. Drop it on the **X axis** or **Y axis** zone (switching to 2D if needed), on **Color**, or in the middle to **show it on its own**.
 3. **Annotate.**
    - Press **A**, or use the note tool, then click a bubble, a group label or empty space.

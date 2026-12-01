@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseDelimited } from '../data/parse';
-import { addAnnotation, addSlide, loadDataset, setNoteContext, updateSlide, useStore } from './store';
+import {
+  addAnnotation,
+  addSlide,
+  loadDataset,
+  sanitizeView,
+  setBubbleSize,
+  setNoteContext,
+  updateSlide,
+  useStore,
+} from './store';
 
 const csv = 'name,species,mass\na,x,1.5\nb,y,2.5\nc,x,3.5\nd,y,4.5\ne,z,5.5\n';
 
@@ -62,5 +71,42 @@ describe('note frames', () => {
     const s = useStore.getState();
     expect(s.slides[0].view.annotations[0].frame).toEqual({ width: 800, height: 500 });
     expect(s.view.annotations[0].frame).toEqual({ width: 800, height: 500 });
+  });
+});
+
+describe('bubble size', () => {
+  beforeEach(() => {
+    loadDataset(parseDelimited(csv, 'size'));
+  });
+
+  it('changes only the current view by default', () => {
+    addSlide(useStore.getState().view, null, 'light');
+    setBubbleSize(2);
+    expect(useStore.getState().view.bubbleSize).toBe(2);
+    expect(useStore.getState().slides[0].view.bubbleSize).toBeUndefined();
+    setBubbleSize(1);
+    expect(useStore.getState().view.bubbleSize).toBeUndefined();
+  });
+
+  it('can resize every slide and marks their previews for redrawing', () => {
+    addSlide(useStore.getState().view, 'data:a', 'light');
+    addSlide(useStore.getState().view, 'data:b', 'light');
+    expect(useStore.getState().slides[0].thumbnailStyle).toBe('light');
+    setBubbleSize(0.5, { allSlides: true });
+    const s = useStore.getState();
+    expect(s.view.bubbleSize).toBe(0.5);
+    expect(s.slides.map((sl) => sl.view.bubbleSize)).toEqual([0.5, 0.5]);
+    expect(s.slides.every((sl) => sl.thumbnailStyle === undefined && sl.thumbnailTheme === undefined)).toBe(
+      true,
+    );
+    expect(s.slides.map((sl) => sl.thumbnail)).toEqual(['data:a', 'data:b']);
+  });
+
+  it('is clamped to ¼×–4× and cleaned up when loading views', () => {
+    setBubbleSize(10);
+    expect(useStore.getState().view.bubbleSize).toBe(4);
+    const table = useStore.getState().table!;
+    expect(sanitizeView({ ...useStore.getState().view, bubbleSize: 0.01 }, table).bubbleSize).toBe(0.25);
+    expect(sanitizeView({ ...useStore.getState().view, bubbleSize: 1 }, table).bubbleSize).toBeUndefined();
   });
 });

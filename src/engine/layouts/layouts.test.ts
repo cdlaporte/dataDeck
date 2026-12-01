@@ -341,3 +341,23 @@ describe('trend line', () => {
     expect(strip.trend).toBeUndefined();
   });
 });
+
+describe('trend line without r', () => {
+  it('draws the line but leaves the label empty when r is hidden', () => {
+    const data = parseDelimited(
+      ['x,y', ...Array.from({ length: 8 }, (_, i) => `${i + 0.5},${i * 2 + 1.25}`)].join('\n'),
+      'nr',
+    );
+    const table = buildTable(data);
+    const input = { table, visible: new Uint8Array(8).fill(1), viewport, radii: new Float32Array(8).fill(5) };
+    const hidden = computeLayout(
+      { mode: '2d', x: 'x', y: 'y' },
+      { ...input, trend: true, trendR: false },
+      null,
+    );
+    expect(hidden.trend?.label).toBe('');
+    expect(hidden.trend?.x2).toBeGreaterThan(hidden.trend!.x1);
+    const shown = computeLayout({ mode: '2d', x: 'x', y: 'y' }, { ...input, trend: true }, null);
+    expect(shown.trend?.label).toBe('r = 1.00');
+  });
+});
